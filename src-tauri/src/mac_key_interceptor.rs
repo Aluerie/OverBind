@@ -223,7 +223,14 @@ impl KeyInterceptorTrait for MacKeyInterceptor {
         for item in &data {
             let windows_keycode =
                 u32::from_str_radix(&item.keycode, 16).expect("Invalid hexadecimal string");
-            let keycode = windows_code_to_mac_keycode(windows_keycode).unwrap();
+            // Skip inputs this platform cannot intercept (e.g. mouse buttons)
+            let keycode = match windows_code_to_mac_keycode(windows_keycode) {
+                Some(key) => key,
+                None => {
+                    println!("Skipping unsupported input keycode {:#x}", windows_keycode);
+                    continue;
+                }
+            };
 
             if item.result_type != "socd" {
                 let mut result_value = item.result_value as i64;
@@ -277,7 +284,14 @@ impl KeyInterceptorTrait for MacKeyInterceptor {
         for item in &data {
             let windows_keycode =
                 u32::from_str_radix(&item.keycode, 16).expect("Invalid hexadecimal string");
-            let keycode = windows_code_to_mac_keycode(windows_keycode).unwrap();
+            // Skip inputs this platform cannot intercept (e.g. mouse buttons)
+            let keycode = match windows_code_to_mac_keycode(windows_keycode) {
+                Some(key) => key,
+                None => {
+                    println!("Skipping unsupported input keycode {:#x}", windows_keycode);
+                    continue;
+                }
+            };
 
             if item.result_type == "socd" {
                 let windows_opposite_keycode = item.result_value as u16;

@@ -295,7 +295,14 @@ impl KeyInterceptorTrait for LinuxKeyInterceptor {
         for item in &data {
             let windows_keycode =
                 u32::from_str_radix(&item.keycode, 16).expect("Invalid hexadecimal string");
-            let keycode = windows_code_to_evdev_enum(windows_keycode).unwrap().code();
+            // Skip inputs this platform cannot intercept (e.g. mouse buttons)
+            let keycode = match windows_code_to_evdev_enum(windows_keycode) {
+                Some(key) => key.code(),
+                None => {
+                    warn!("Skipping unsupported input keycode {:#x}", windows_keycode);
+                    continue;
+                }
+            };
 
             if item.result_type != "socd" {
                 let mut result_value = item.result_value as i32;
@@ -351,7 +358,14 @@ impl KeyInterceptorTrait for LinuxKeyInterceptor {
         for item in &data {
             let windows_keycode =
                 u32::from_str_radix(&item.keycode, 16).expect("Invalid hexadecimal string");
-            let keycode = windows_code_to_evdev_enum(windows_keycode).unwrap().code();
+            // Skip inputs this platform cannot intercept (e.g. mouse buttons)
+            let keycode = match windows_code_to_evdev_enum(windows_keycode) {
+                Some(key) => key.code(),
+                None => {
+                    warn!("Skipping unsupported input keycode {:#x}", windows_keycode);
+                    continue;
+                }
+            };
 
             if item.result_type == "socd" {
                 let windows_opposite_keycode = item.result_value as u16;

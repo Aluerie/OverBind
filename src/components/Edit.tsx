@@ -1,6 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
-import { WINDOWS_ECMA_KEYMAP, CONTROLLER_INPUTS } from "../constants";
+import {
+  WINDOWS_ECMA_KEYMAP,
+  INPUT_KEYMAP,
+  MOUSE_BUTTON_NAMES,
+  CONTROLLER_INPUTS,
+} from "../constants";
 import Dropdown from "./Dropdown";
 import { InputTypeIcon } from "./InputTypeIcon";
 
@@ -30,7 +35,7 @@ function KeybindSettings({
 }) {
   const handleSave = () => {
     const configToSave = binds.map((bind) => ({
-      keycode: WINDOWS_ECMA_KEYMAP[bind.input].toString(16),
+      keycode: INPUT_KEYMAP[bind.input].toString(16),
       ...(bind.type === "controller"
         ? CONTROLLER_INPUTS[bind.output]
         : {
@@ -53,7 +58,7 @@ function KeybindSettings({
         const newBinds = configBinds.map((configBind, i) => {
           const keyIn = parseInt(configBind.keycode, 16);
           const input =
-            Object.entries(WINDOWS_ECMA_KEYMAP).find(
+            Object.entries(INPUT_KEYMAP).find(
               ([_, value]) => value === keyIn,
             )?.[0] ?? "";
           let type: BindType = "controller";
@@ -142,6 +147,23 @@ function KeybindSettings({
     y: 0,
   });
 
+  // Stop Mouse4/Mouse5 from navigating the webview back/forward, and right click
+  // from opening the context menu, so these buttons can be recorded as inputs
+  useEffect(() => {
+    const preventNavigation = (event: MouseEvent) => {
+      if (event.button === 3 || event.button === 4) {
+        event.preventDefault();
+      }
+    };
+    const preventContextMenu = (event: MouseEvent) => event.preventDefault();
+    window.addEventListener("mouseup", preventNavigation);
+    window.addEventListener("contextmenu", preventContextMenu);
+    return () => {
+      window.removeEventListener("mouseup", preventNavigation);
+      window.removeEventListener("contextmenu", preventContextMenu);
+    };
+  }, []);
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       console.log("Keydown event", event);
@@ -155,36 +177,61 @@ function KeybindSettings({
         winKeyCode = WINDOWS_ECMA_KEYMAP[name];
       }
       if (winKeyCode) {
-        if (activeKeybindId !== undefined) {
-          const bind = binds.find((b) => b.id === activeKeybindId![0])!;
-          // Record the key along with active mod keys
-          const newKeybinds = binds.map((b) =>
-            b.id === bind.id
-              ? {
-                ...b,
-                input: activeKeybindId[1] ? name : b.input,
-                output: activeKeybindId[1] ? b.output : name,
-              }
-              : b,
-          );
-          setBinds(newKeybinds);
+        applyCapturedKey(name);
+      }
+    };
 
-          if (bind.type === "socd") {
-            const theseLinkedBinds = linkedBinds.find(
-              (b) => b[0] === bind.id || b[1] === bind.id,
-            );
-            setSocdLinkedBinds(
-              newKeybinds,
-              theseLinkedBinds![0],
-              theseLinkedBinds![1],
-              activeKeybindId[1],
-            );
-          }
-          setActiveKeybindId(undefined); // Reset active keybind ID
-          console.log("Removed keydown listener");
-          window.removeEventListener("keydown", handleKeyDown);
-          window.removeEventListener("keyup", handleKeyUp);
+    // Mouse buttons can only be bound as inputs of non-SOCD binds
+    const handleMouseDown = (event: MouseEvent) => {
+      const name = MOUSE_BUTTON_NAMES[event.button];
+      // Left click stays free for picking options from the list
+      if (!name || event.button === 0 || activeKeybindId === undefined) {
+        return;
+      }
+      const bind = binds.find((b) => b.id === activeKeybindId[0]);
+      if (!activeKeybindId[1] || bind?.type === "socd") {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      applyCapturedKey(name);
+    };
+
+    const removeListeners = () => {
+      console.log("Removed keydown listener");
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("keyup", handleKeyUp);
+      window.removeEventListener("mousedown", handleMouseDown, true);
+    };
+
+    const applyCapturedKey = (name: string) => {
+      if (activeKeybindId !== undefined) {
+        const bind = binds.find((b) => b.id === activeKeybindId![0])!;
+        // Record the key along with active mod keys
+        const newKeybinds = binds.map((b) =>
+          b.id === bind.id
+            ? {
+              ...b,
+              input: activeKeybindId[1] ? name : b.input,
+              output: activeKeybindId[1] ? b.output : name,
+            }
+            : b,
+        );
+        setBinds(newKeybinds);
+
+        if (bind.type === "socd") {
+          const theseLinkedBinds = linkedBinds.find(
+            (b) => b[0] === bind.id || b[1] === bind.id,
+          );
+          setSocdLinkedBinds(
+            newKeybinds,
+            theseLinkedBinds![0],
+            theseLinkedBinds![1],
+            activeKeybindId[1],
+          );
         }
+        setActiveKeybindId(undefined); // Reset active keybind ID
+        removeListeners();
       }
     };
 
@@ -199,13 +246,13 @@ function KeybindSettings({
       console.log("Adding keydown listener");
       window.addEventListener("keydown", handleKeyDown);
       window.addEventListener("keyup", handleKeyUp);
+      // Capture phase, so the dropdown doesn't treat the press as a click outside and close
+      window.addEventListener("mousedown", handleMouseDown, true);
     }
 
     return () => {
       if (activeKeybindId !== undefined) {
-        console.log("Removed keydown listener");
-        window.removeEventListener("keydown", handleKeyDown);
-        window.removeEventListener("keyup", handleKeyUp);
+        removeListeners();
       }
     };
   }, [activeKeybindId, binds]);
@@ -328,7 +375,9 @@ function KeybindSettings({
               </td>
               <td className="px-4 py-2">
                 <Dropdown
-                  options={Object.keys(WINDOWS_ECMA_KEYMAP)}
+                  options={Object.keys(
+                    bind.type === "socd" ? WINDOWS_ECMA_KEYMAP : INPUT_KEYMAP,
+                  )}
                   onOpen={() => {
                     setActiveKeybindId([bind.id, true]);
                   }}

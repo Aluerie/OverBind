@@ -109,6 +109,29 @@ export const WINDOWS_ECMA_KEYMAP: Record<string, number> = {
   // Add more mappings as needed
 }
 
+// Mouse buttons, usable only as inputs (Windows virtual key codes)
+export const MOUSE_KEYMAP: Record<string, number> = {
+  'LeftClick': 0x01,
+  'RightClick': 0x02,
+  'MiddleClick': 0x04,
+  'Mouse4': 0x05,
+  'Mouse5': 0x06,
+}
+
+// MouseEvent.button values mapped to MOUSE_KEYMAP names
+export const MOUSE_BUTTON_NAMES: Record<number, string> = {
+  0: 'LeftClick',
+  1: 'MiddleClick',
+  2: 'RightClick',
+  3: 'Mouse4',
+  4: 'Mouse5',
+}
+
+export const INPUT_KEYMAP: Record<string, number> = {
+  ...WINDOWS_ECMA_KEYMAP,
+  ...MOUSE_KEYMAP,
+}
+
 
 const FACE_BUTTONS: Record<string, number> = {
   DPAD_UP: 0x0001,
