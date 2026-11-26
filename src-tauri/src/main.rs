@@ -82,14 +82,12 @@ struct Settings {
 #[derive(Clone)]
 struct AppSettingsState(Arc<Mutex<Settings>>);
 
+// Tray icons are embedded in the binary, so they don't depend on resource files next to the exe
+const TRAY_ICON_ON: &[u8] = include_bytes!("../icons/tray_icon_on.png");
+const TRAY_ICON_OFF: &[u8] = include_bytes!("../icons/tray_icon_off.png");
+
 fn start_key_interception(app: &tauri::AppHandle, state: &State<KeyInterceptorState>) {
-    let icon = Image::from_path(
-        app.path()
-            .resource_dir()
-            .unwrap()
-            .join("icons/tray_icon_on.png"),
-    )
-    .unwrap();
+    let icon = Image::from_bytes(TRAY_ICON_ON).unwrap();
     app.tray_by_id("main_tray")
         .unwrap()
         .set_icon(Some(icon))
@@ -100,13 +98,7 @@ fn start_key_interception(app: &tauri::AppHandle, state: &State<KeyInterceptorSt
 }
 
 fn stop_key_interception(app: &tauri::AppHandle, state: &State<KeyInterceptorState>) {
-    let icon = Image::from_path(
-        app.path()
-            .resource_dir()
-            .unwrap()
-            .join("icons/tray_icon_off.png"),
-    )
-    .unwrap();
+    let icon = Image::from_bytes(TRAY_ICON_OFF).unwrap();
     app.tray_by_id("main_tray")
         .unwrap()
         .set_icon(Some(icon))
@@ -348,13 +340,7 @@ fn main() {
                 .item(&MenuItemBuilder::with_id("settings", "Open OverBind Settings").build(app)?)
                 .item(&MenuItemBuilder::with_id("exit", "Exit").build(app)?)
                 .build()?;
-            let tray_icon = Image::from_path(
-                app.path()
-                    .resource_dir()
-                    .unwrap()
-                    .join("icons/tray_icon_on.png"),
-            )
-            .unwrap();
+            let tray_icon = Image::from_bytes(TRAY_ICON_ON).unwrap();
             let _ = tauri::tray::TrayIconBuilder::with_id("main_tray")
                 .menu(&menu)
                 .icon(tray_icon)
