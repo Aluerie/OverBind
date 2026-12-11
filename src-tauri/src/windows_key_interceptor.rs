@@ -765,16 +765,19 @@ unsafe extern "system" fn low_level_mouse_proc_callback(
         _ => return CallNextHookEx(None, n_code, w_param, l_param),
     };
 
-    // Unbound mouse buttons pass through untouched
-    let (result_type, result_value) = {
+    // The lock must be released before CallNextHookEx: while it waits on other processes' hooks,
+    // Windows can run our hooks again on this thread, and they would deadlock on KEY_STATES
+    let bound = {
         let mut key_states = KEY_STATES.write().unwrap();
-        match key_states.get_mut(&key) {
-            Some(state) => {
-                state.is_pressed = key_is_down;
-                (state.result_type.clone(), state.result_value)
-            }
-            None => return CallNextHookEx(None, n_code, w_param, l_param),
-        }
+        key_states.get_mut(&key).map(|state| {
+            state.is_pressed = key_is_down;
+            (state.result_type.clone(), state.result_value)
+        })
+    };
+
+    // Unbound mouse buttons pass through untouched
+    let Some((result_type, result_value)) = bound else {
+        return CallNextHookEx(None, n_code, w_param, l_param);
     };
 
     let block_input = SHARED_STATE.read().unwrap().block_kb_on_controller;
